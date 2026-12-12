@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chibi Whale Live2D Studio — 直播面捕版</title>
+  </head>
+  <body class="bg-ocean">
+    <div id="app">
+      <div id="stage-wrap">
+        <div id="bg-image-layer" class="bg-image-layer hidden"></div>
+        <canvas id="chibi-canvas"></canvas>
+        <canvas id="fx-canvas"></canvas>
+
+        <!-- Promo Video Caption Overlay (only visible in ?promo=1 recording mode) -->
+        <div id="promo-overlay" class="promo-overlay hidden">
+          <div class="promo-tag" id="promo-tag">CHIBI WHALE LIVE2D</div>
+          <div class="promo-title" id="promo-title"></div>
+          <div class="promo-sub" id="promo-sub"></div>
+        </div>
+        <div id="promo-badge" class="promo-corner-badge hidden">
+          <span class="pulse-dot live"></span>
+          <span id="promo-badge-text">实时 WebGL2 渲染</span>
+        </div>
+
+        <!-- Top-Left HUD -->
+        <div class="hud-top-left chrome-ui">
+          <div class="brand-pill">
+            <span class="pulse-dot" id="status-dot"></span>
+            <span class="brand-title">Chibi Whale Live2D</span>
+            <span class="brand-meta" id="fps-badge">60 FPS · 直播面捕就绪</span>
+          </div>
+          <div class="hint-pill">
+            快捷键：1-7 表情 · Q 摸头 · W 小跳 · E 抖耳 · R 摇尾 · C 校准面捕 · P 纯净模式
+          </div>
+        </div>
+
+        <!-- Bottom-Left Expression Dock -->
+        <div class="expression-dock chrome-ui" id="expression-dock"></div>
+
+        <!-- Top-Right Action Buttons -->
+        <div class="top-right-actions obs-hide">
+          <button id="btn-pet-mode" class="icon-fab" title="隐藏全部面板，进入纯净桌宠/直播模式 [P]">🐳 纯净模式</button>
+          <button id="btn-toggle-panel" class="icon-fab chrome-ui" title="展开/收起控制面板">⚙ 驱动台</button>
+        </div>
+
+        <!-- Control Panel -->
+        <aside id="control-panel" class="glass-panel chrome-ui">
+          <div class="panel-header">
+            <h2>Q 版小鲸鱼直播驱动台</h2>
+            <div class="header-actions">
+              <button id="btn-reset" class="mini-btn">重置</button>
+              <button id="btn-snapshot" class="mini-btn accent">导出 PNG</button>
+            </div>
+          </div>
+
+          <!-- Webcam Face Tracking & OBS Live Section -->
+          <section class="panel-section live-section">
+            <div class="section-title">
+              <span>🎥 摄像头面捕 · 直播推流</span>
+              <span class="track-badge" id="track-status">未开启</span>
+            </div>
+
+            <div class="cam-controls">
+              <button id="btn-face-track" class="primary-live-btn">📷 开启摄像头面捕</button>
+              <button id="btn-calibrate" class="mini-btn" title="以当前坐姿校准居中 [C]">🎯 校准</button>
+            </div>
+
+            <!-- Compact Webcam Preview PiP (visible only when camera is active) -->
+            <div id="cam-preview-wrap" class="cam-preview-wrap hidden">
+              <video id="cam-preview" class="mirrored" autoplay playsinline muted></video>
+              <div class="cam-overlay-pill" id="cam-telemetry">等待人脸…</div>
+            </div>
+
+            <div class="toggle-grid compact-grid">
+              <label class="toggle-chip"><input type="checkbox" id="chk-mirror" checked /><span>镜像翻转</span></label>
+              <label class="toggle-chip"><input type="checkbox" id="chk-auto-emotion" checked /><span>自动情绪</span></label>
+              <label class="toggle-chip span-2"><input type="checkbox" id="chk-hand-hop" checked /><span>🖐 手势识别：手往上抬触发小跳</span></label>
+            </div>
+
+            <div class="mini-sliders">
+              <div class="slider-row">
+                <div class="slider-label">
+                  <span>面捕灵敏度</span>
+                  <span class="slider-val" id="val-sens">1.00</span>
+                </div>
+                <input type="range" id="rng-sens" min="0.5" max="1.8" step="0.05" value="1.0" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-label">
+                  <span>防抖平滑</span>
+                  <span class="slider-val" id="val-smooth">0.52</span>
+                </div>
+                <input type="range" id="rng-smooth" min="0.15" max="0.85" step="0.05" value="0.52" />
+              </div>
+            </div>
+
+            <button id="btn-copy-obs" class="wide-btn obs-btn" title="复制无 UI 纯透明背景链接，直接粘贴到 OBS 浏览器源">
+              📋 复制 OBS 透明浏览器源链接
+            </button>
+          </section>
+
+          <section class="panel-section">
+            <div class="section-title">舞台背景（支持景深实景图 / OBS 绿幕）</div>
+            <div class="seg-group seg-5" id="bg-switcher">
+              <button class="seg-btn active" data-bg="bg-ocean">深海</button>
+              <button class="seg-btn" data-bg="bg-cream">奶油</button>
+              <button class="seg-btn" data-bg="bg-checker">透明</button>
+              <button class="seg-btn" data-bg="bg-chroma">绿幕</button>
+              <button class="seg-btn" data-bg="bg-custom" id="btn-bg-custom">实景</button>
+            </div>
+            <div class="scene-presets" id="scene-presets">
+              <button class="scene-pill" data-src="./backgrounds/seaside.jpg">🏖 海滨露台</button>
+              <button class="scene-pill" data-src="./backgrounds/bedroom.jpg">🛏 鲜花卧室</button>
+              <button class="scene-pill" data-src="./backgrounds/conservatory.jpg">🌿 玻璃花房</button>
+            </div>
+            <div class="bg-upload-row">
+              <button id="btn-upload-bg" class="wide-btn subtle-bg-btn">🖼 导入自定义景深背景图（或直接拖入画面）</button>
+              <input type="file" id="input-bg-file" accept="image/*" style="display:none" />
+            </div>
+            <div id="bg-tuning" class="bg-tuning hidden">
+              <div class="mini-sliders">
+                <div class="slider-row">
+                  <div class="slider-label">
+                    <span>景深模糊</span>
+                    <span class="slider-val" id="val-bg-blur">3.0px</span>
+                  </div>
+                  <input type="range" id="rng-bg-blur" min="0" max="18" step="0.5" value="3.0" />
+                </div>
+                <div class="slider-row">
+                  <div class="slider-label">
+                    <span>背景亮度</span>
+                    <span class="slider-val" id="val-bg-bright">95%</span>
+                  </div>
+                  <input type="range" id="rng-bg-bright" min="40" max="125" step="1" value="95" />
+                </div>
+              </div>
+              <div class="slider-row">
+                <div class="slider-label">
+                  <span>2.5D 跟随视差（随头部反向微移增强立体景深）</span>
+                  <span class="slider-val" id="val-bg-parallax">1.00</span>
+                </div>
+                <input type="range" id="rng-bg-parallax" min="0" max="2.0" step="0.05" value="1.0" />
+              </div>
+            </div>
+          </section>
+
+          <section class="panel-section">
+            <div class="section-title">一键萌态互动（支持快捷键 Q/W/E/R）</div>
+            <div class="action-grid">
+              <button id="btn-pat" class="action-btn pink">✨ 摸摸头 [Q]</button>
+              <button id="btn-hop" class="action-btn blue">🦘 小跳 [W]</button>
+              <button id="btn-ear" class="action-btn">🪽 抖鳍耳 [E]</button>
+              <button id="btn-tail" class="action-btn">🐳 摇尾巴 [R]</button>
+            </div>
+          </section>
+
+          <section class="panel-section">
+            <div class="section-title">自主生命与口型</div>
+            <div class="toggle-grid">
+              <label class="toggle-chip"><input type="checkbox" id="chk-mouse" checked /><span>鼠标跟随</span></label>
+              <label class="toggle-chip"><input type="checkbox" id="chk-blink" checked /><span>自动眨眼</span></label>
+              <label class="toggle-chip"><input type="checkbox" id="chk-breath" checked /><span>果冻呼吸</span></label>
+              <label class="toggle-chip"><input type="checkbox" id="chk-physics" checked /><span>物理摆动</span></label>
+              <label class="toggle-chip"><input type="checkbox" id="chk-wireframe" /><span>网格线框</span></label>
+              <label class="toggle-chip"><input type="checkbox" id="chk-demo-talk" /><span>模拟说话</span></label>
+            </div>
+            <button id="btn-mic" class="wide-btn">🎙 开启麦克风口型增强</button>
+          </section>
+
+          <section class="panel-section params-section">
+            <div class="section-title">
+              <span>安全限幅参数</span>
+              <span class="section-sub">防崩坏区间</span>
+            </div>
+            <div id="param-sliders" class="slider-list"></div>
+          </section>
+        </aside>
+
+        <div id="loading-overlay">
+          <div class="loader-card">
+            <div class="spinner"></div>
+            <div class="loader-text">正在加载 Q 版小鲸鱼 2K Live2D 素材…</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
